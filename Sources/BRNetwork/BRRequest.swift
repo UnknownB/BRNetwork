@@ -42,6 +42,7 @@ public class BRRequest: CustomStringConvertible {
     public var bodyParams: [String: Any] = [:]
     public var uploadParts: [BRUploadPart] = []
     public var timeout: TimeInterval = 30
+    public var httpShouldHandleCookies: Bool = true
     public var onCustomErrorMessage: ((Int?, String?) -> String?)?
     
     
@@ -76,6 +77,7 @@ public class BRRequest: CustomStringConvertible {
         request.httpMethod = method.rawValue
         request.allHTTPHeaderFields = headers
         request.timeoutInterval = timeout
+        request.httpShouldHandleCookies = self.httpShouldHandleCookies
         
         switch bodyType {
         case .json:
@@ -234,6 +236,13 @@ public extension BRRequest {
     @discardableResult
     func bodyType(_ bodyType: BodyType) -> Self {
         self.bodyType = bodyType
+        return self
+    }
+    
+    
+    @discardableResult
+    func httpShouldHandleCookies(_ flag: Bool) -> Self {
+        self.httpShouldHandleCookies = flag
         return self
     }
     
