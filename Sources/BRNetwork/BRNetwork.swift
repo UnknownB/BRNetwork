@@ -62,10 +62,16 @@ public class BRNetwork {
     public typealias FailureHandler = ((Error, BRResponse) throws -> Void)
     
     private let session: URLSession
+    private let noCacheSession: URLSession
 
-    
+
     public init(session: URLSession = .shared) {
         self.session = session
+
+        let noCacheConfig = session.configuration
+        noCacheConfig.urlCache = nil
+        noCacheConfig.requestCachePolicy = .reloadIgnoringLocalCacheData
+        self.noCacheSession = URLSession(configuration: noCacheConfig, delegate: session.delegate, delegateQueue: session.delegateQueue)
     }
     
     
@@ -136,11 +142,12 @@ public class BRNetwork {
     @available(iOS 13.0.0, *)
     public func sendRequest(_ request: BRRequest, options: BRRequestOptions = .init()) async throws -> BRResponse {
         let response = try await performRequest(request, options: options) {
-            
+            let activeSession = request.cacheEnabled ? self.session : self.noCacheSession
+
             if #available(iOS 15.0, *) {
-                return try await self.session.data(for: request.urlRequest())
+                return try await activeSession.data(for: request.urlRequest())
             } else {
-                return try await self.session.br.data(for: request.urlRequest())
+                return try await activeSession.br.data(for: request.urlRequest())
             }
         }
         return response

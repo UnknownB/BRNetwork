@@ -44,6 +44,7 @@ public class BRRequest: CustomStringConvertible {
     public var timeout: TimeInterval = 30
     public var httpShouldHandleCookies: Bool = true
     public var cachePolicy: URLRequest.CachePolicy = .useProtocolCachePolicy
+    public var cacheEnabled: Bool = true
     public var onCustomErrorMessage: ((Int?, String?) -> String?)?
     
     
@@ -287,6 +288,17 @@ public extension BRRequest {
     @discardableResult
     func cachePolicy(_ policy: URLRequest.CachePolicy) -> Self {
         self.cachePolicy = policy
+        return self
+    }
+
+
+    /// 是否允許此 API 使用本地 HTTP Cache（`URLCache` / `Cache.db`）
+    ///
+    /// - true（預設）：依照 ``cachePolicy(_:)`` 與 Server 回應標頭決定是否讀寫快取
+    /// - false：完全繞過 `URLCache`，即使 200 OK 也不會寫入 `Cache.db`
+    @discardableResult
+    func cacheEnabled(_ flag: Bool) -> Self {
+        self.cacheEnabled = flag
         return self
     }
 
