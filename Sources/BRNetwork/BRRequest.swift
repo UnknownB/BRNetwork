@@ -43,6 +43,7 @@ public class BRRequest: CustomStringConvertible {
     public var uploadParts: [BRUploadPart] = []
     public var timeout: TimeInterval = 30
     public var httpShouldHandleCookies: Bool = true
+    public var cachePolicy: URLRequest.CachePolicy = .useProtocolCachePolicy
     public var onCustomErrorMessage: ((Int?, String?) -> String?)?
     
     
@@ -78,6 +79,7 @@ public class BRRequest: CustomStringConvertible {
         request.allHTTPHeaderFields = headers
         request.timeoutInterval = timeout
         request.httpShouldHandleCookies = self.httpShouldHandleCookies
+        request.cachePolicy = cachePolicy
         
         switch bodyType {
         case .json:
@@ -247,6 +249,48 @@ public extension BRRequest {
     }
     
     
+    /// 用來調整 API Resquest 的 Cache 讀取策略
+    ///
+    /// ## 參數說明
+    ///
+    /// - useProtocolCachePolicy
+    ///
+    ///     - 預設值，檢查 `Cache.db-wal`、`Cache.db`，成功命中時，遵循 HTTP Response Header (Cache-Control、Expires、ETag) 指示判斷是否發起網路請求
+    ///
+    /// - reloadRevalidatingCacheData
+    ///
+    ///     - 當快取命中時，依然向伺服器發送網路驗證更新快取
+    ///
+    /// - reloadIgnoringLocalCacheData
+    ///
+    ///     - 略過本地快取讀取，每次都重新發送請求
+    ///
+    /// - reloadIgnoringLocalAndRemoteCacheData & reloadIgnoringCacheData
+    ///
+    ///     - 略過本地、代理伺服器的快取讀取，每次都重新發送請求
+    ///
+    /// - returnCacheDataElseLoad
+    ///
+    ///     - 當 `Cache.db-wal`、`Cache.db` 成功命中時，無論是否過期都判定成功，僅在不存在資料時發起網路請求
+    ///
+    /// - returnCacheDataDontLoad
+    ///
+    ///     - 僅使用 `Cache.db-wal`、`Cache.db` 紀錄，當不存在資料時請求失敗
+    ///
+    /// ---
+    /// ## Note
+    ///
+    /// - 此策略不影響寫入行為 200 回應將遵循 HTTP Response Header 決定是否寫入 Cache.db-wal
+    ///     - e.g. `Cache-Control: no-store` 將不寫入 Cache
+    /// - 需要完全不寫入 `Cache.db` 請改用 ``cacheEnabled(_:)`` 設為 `false`
+    ///
+    @discardableResult
+    func cachePolicy(_ policy: URLRequest.CachePolicy) -> Self {
+        self.cachePolicy = policy
+        return self
+    }
+
+
     @discardableResult
     func onCustomErrorMessage(_ closure: ((Int?, String?) -> String?)?) -> Self {
         self.onCustomErrorMessage = closure
