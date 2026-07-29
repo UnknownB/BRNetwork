@@ -37,15 +37,21 @@ public class BRRequest: CustomStringConvertible {
     public var bodyType: BodyType
     
     public var name: String = ""
-    public var headers: [String: String] = [:]
-    public var queryParams: [String: String] = [:]
-    public var bodyParams: [String: Any] = [:]
-    public var uploadParts: [BRUploadPart] = []
     public var timeout: TimeInterval = 30
     public var httpShouldHandleCookies: Bool = true
     public var cachePolicy: URLRequest.CachePolicy = .useProtocolCachePolicy
     public var cacheEnabled: Bool = true
     public var onCustomErrorMessage: ((Int?, String?) -> String?)?
+    
+    public private(set) var headers: [String: String] = [:]
+    public private(set) var queryParams: [String: String] = [:]
+    public private(set) var bodyParams: [String: Any] = [:]
+    public private(set) var uploadParts: [BRUploadPart] = []
+
+    private let maskMark = "****"
+    private var maskedHeaders: [String: String] = [:]
+    private var maskedQueryParams: [String: String] = [:]
+    private var maskedBodyParams: [String: Any] = [:]
     
     
     public init(_ url: URL, method: Method, bodyType: BodyType) {
@@ -116,24 +122,24 @@ public class BRRequest: CustomStringConvertible {
         
         #if DEBUG
         description += "    Headers: \n"
-        headers.forEach { key, value in
+        maskedHeaders.forEach { key, value in
             description += "        \(key): \(value)\n"
         }
         #endif
         
         description += "    Query: \n"
-        queryParams.forEach { key, value in
+        maskedQueryParams.forEach { key, value in
             description += "        \(key): \(value)\n"
         }
 
         description += "    Body: \n"
-        bodyParams.forEach { key, value in
+        maskedBodyParams.forEach { key, value in
             description += "        \(key): \(value)\n"
         }
         
         description += "    Ports: \n"
         uploadParts.forEach { value in
-            description += "        \(value)\n"
+            description += "        \(value.key)\n"
         }
         return description
     }
@@ -149,19 +155,21 @@ public extension BRRequest {
     
 
     @discardableResult
-    func query(_ key: String, _ value: CustomStringConvertible?) -> Self {
+    func query(_ key: String, _ value: CustomStringConvertible?, masked: Bool = false) -> Self {
         if let value = value {
             queryParams[key] = "\(value)"
+            maskedQueryParams[key] = masked ? maskMark : "\(value)"
         }
         return self
     }
     
     
     @discardableResult
-    func queries(_ params: [String: CustomStringConvertible?]) -> Self {
+    func queries(_ params: [String: CustomStringConvertible?], masked: Bool = false) -> Self {
         for (key, value) in params {
             if let value = value {
                 queryParams[key] = "\(value)"
+                maskedQueryParams[key] = masked ? maskMark : "\(value)"
             }
         }
         return self
@@ -169,19 +177,21 @@ public extension BRRequest {
 
     
     @discardableResult
-    func header(_ key: String, _ value: String?) -> Self {
+    func header(_ key: String, _ value: String?, masked: Bool = false) -> Self {
         if let value = value {
             headers[key] = value
+            maskedHeaders[key] = masked ? maskMark : value
         }
         return self
     }
     
     
     @discardableResult
-    func headers(_ params: [String: String?]) -> Self {
+    func headers(_ params: [String: String?], masked: Bool = false) -> Self {
         for (key, value) in params {
             if let value = value {
                 headers[key] = value
+                maskedHeaders[key] = masked ? maskMark : value
             }
         }
         return self
@@ -189,19 +199,21 @@ public extension BRRequest {
 
     
     @discardableResult
-    func body(_ key: String, _ value: Any?) -> Self {
+    func body(_ key: String, _ value: Any?, masked: Bool = false) -> Self {
         if let value = value {
             bodyParams[key] = value
+            maskedBodyParams[key] = masked ? maskMark : value
         }
         return self
     }
     
     
     @discardableResult
-    func bodies(_ params: [String: Any?]) -> Self {
+    func bodies(_ params: [String: Any?], masked: Bool = false) -> Self {
         for (key, value) in params {
             if let value = value {
                 bodyParams[key] = value
+                maskedBodyParams[key] = masked ? maskMark : value
             }
         }
         return self
