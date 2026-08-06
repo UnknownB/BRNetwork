@@ -13,12 +13,14 @@ public struct BRRequestOptions {
     let useStatusCode: Bool
     let onCustomAPIResponseError: BRNetwork.CustomAPIResponseError?
     let onFailure: BRNetwork.FailureHandler?
+    let onRetry: BRNetwork.RetryHandler?
     
-    public init(retryMax: UInt = 3, useStatusCode: Bool = true, onCustomAPIResponseError: BRNetwork.CustomAPIResponseError? = nil, onFailure: BRNetwork.FailureHandler? = nil) {
+    public init(retryMax: UInt = 3, useStatusCode: Bool = true, onCustomAPIResponseError: BRNetwork.CustomAPIResponseError? = nil, onFailure: BRNetwork.FailureHandler? = nil, onRetry: BRNetwork.RetryHandler? = nil) {
         self.retryMax = retryMax
         self.useStatusCode = useStatusCode
         self.onCustomAPIResponseError = onCustomAPIResponseError
         self.onFailure = onFailure
+        self.onRetry = onRetry
     }
 }
 
@@ -60,6 +62,7 @@ public class BRNetwork {
     public typealias operationHandler = () async throws -> (Data, URLResponse)
     public typealias CustomAPIResponseError = (BRResponse) -> (errorCode: Int?, message: String?)
     public typealias FailureHandler = ((Error, BRResponse) throws -> Void)
+    public typealias RetryHandler = @MainActor (_ response: BRResponse, _ timeout: TimeInterval, _ error: Error) async -> Bool
     
     private let session: URLSession
     private let noCacheSession: URLSession
@@ -86,13 +89,15 @@ public class BRNetwork {
     ///         - 封裝好的 `BRRequest` 物件，提供在 Log 中印出完整 request 資訊
     ///     - options:
     ///         - retryMax:
-    ///             - 制定最多嘗試次數，預設為 3 次
+    ///             - 制定最多嘗試次數，預設為 3 次。注意：當提供 onRetry 時改由 onRetry 回傳是否繼續嘗試
     ///         - useStatusCode:
-    ///             - 值為 true 時 statusCode 2XX 即表示成功。值為 false 時 APIResponseErrorCode != 0 表示成功，預設為 true
+    ///             - 當設定為 true，Response 將以 statusCode 判定是否成功，否則將參考 onCustomAPIResponseError 的 errorCode 是否等於 0，預設為 true
     ///         - onCustomAPIResponseError:
     ///             - 發生 errorStatusCode 時，用來解析 ErrorResponse 訊息 (可選)
     ///         - onFailure:
     ///             - 拋出錯誤前的 closure，可以觀看錯誤內容，以及更改錯誤 (可選)
+    ///         - onRetry:
+    ///             - 自訂是否繼續嘗試
     /// - 回傳
     ///     - `BRResponse` 此次網路請求的完整資訊，可以在 Log 中印出完整 request 與 response 資訊
     ///
@@ -179,8 +184,9 @@ public class BRNetwork {
                     throw error
                 }
                 
-                if retry < options.retryMax {
-                    let nextTimeout = BRNetworkStatus.retryTimeout(base: await request.timeout)
+                let nextTimeout = BRNetworkStatus.retryTimeout(base: await request.timeout)
+                
+                if await options.onRetry?(myResponse, nextTimeout, error) ?? (retry < options.retryMax) {
                     myResponse.request.retryTimeout = nextTimeout
                     retry += 1
                 } else {
