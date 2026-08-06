@@ -159,6 +159,7 @@ public class BRNetwork {
     
     @available(iOS 13.0.0, *)
     private func performRequest(_ request: BRRequest, options: BRRequestOptions, operation: @escaping operationHandler) async throws -> BRResponse {
+        request.dynamicTimeout = await BRNetworkStatus.dynamicTimeout(for: request.name)
         let myResponse = BRResponse(request: request)
         var retry = 0
         while true {
@@ -179,6 +180,8 @@ public class BRNetwork {
                 }
                 
                 if retry < options.retryMax {
+                    let nextTimeout = BRNetworkStatus.retryTimeout(base: await request.timeout)
+                    myResponse.request.retryTimeout = nextTimeout
                     retry += 1
                 } else {
                     try options.onFailure?(error, myResponse)
@@ -212,6 +215,8 @@ public class BRNetwork {
         myResponse.retry = context.retry
         myResponse.statusCode = httpURLResponse.statusCode
         myResponse.responseHeaders = httpURLResponse.allHeaderFields.br.toStringDictionary()
+
+        BRNetworkStatus.record(duration: duration, name: myResponse.request.name)
         
         if options.useStatusCode {
             if myResponse.isErrorStatusCode {

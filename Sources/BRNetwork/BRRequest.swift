@@ -36,8 +36,7 @@ public class BRRequest: CustomStringConvertible {
     public var method: Method
     public var bodyType: BodyType
     
-    public var name: String = ""
-    public var timeout: TimeInterval = 30
+    public var name: String?
     public var httpShouldHandleCookies: Bool = true
     public var cachePolicy: URLRequest.CachePolicy = .useProtocolCachePolicy
     public var cacheEnabled: Bool = true
@@ -54,6 +53,28 @@ public class BRRequest: CustomStringConvertible {
     private var maskedBodyParams: [String: Any] = [:]
     
     
+    // MARK: - Timeout
+    
+
+    /// 使用者自訂 timeout 時間
+    public var customTimeout: TimeInterval? = nil
+    
+    /// 計算出的自適應時間
+    var dynamicTimeout: TimeInterval? = nil
+    
+    /// 超時錯誤的延長時間
+    var retryTimeout: TimeInterval? = nil
+
+    
+    /// 請求發出的 timeout 時間
+    public var timeout: TimeInterval {
+        retryTimeout ?? customTimeout ?? dynamicTimeout ?? BRNetworkStatus.defaultTimeout
+    }
+    
+    
+    // MARK: - URLRequest
+
+
     public init(_ url: URL, method: Method, bodyType: BodyType) {
         self.url = url
         self.method = method
@@ -110,8 +131,10 @@ public class BRRequest: CustomStringConvertible {
     /// 格式化 Request 的詳細資訊
     public var description: String {
         var description = "Request:\n"
-        description += "    Name: \(name)\n"
-        
+        description += "    Name: \(name ?? "nil")\n"
+        description += "    Timeout: \(timeout)\n"
+        description += "    Cookies: \(httpShouldHandleCookies)\n"
+
         #if DEBUG
         description += "    URL: \(url.absoluteString)\n"
         #else
@@ -237,6 +260,13 @@ public extension BRRequest {
     @discardableResult
     func name(_ name: String) -> Self {
         self.name = name
+        return self
+    }
+    
+    
+    @discardableResult
+    func customTimeout(_ timeout: TimeInterval?) -> Self {
+        self.customTimeout = timeout
         return self
     }
     
