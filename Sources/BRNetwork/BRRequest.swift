@@ -82,22 +82,6 @@ public class BRRequest: CustomStringConvertible {
     }
     
     
-    private func createMultipartBody(parts: [BRUploadPart], boundary: String) -> Data {
-        var body = Data()
-        
-        for part in parts {
-            body.append("--\(boundary)\r\n".data(using: .utf8)!)
-            body.append("Content-Disposition: form-data; name=\"\(part.key)\"; filename=\"\(part.filename)\"\r\n".data(using: .utf8)!)
-            body.append("Content-Type: \(part.mimeType.rawValue)\r\n\r\n".data(using: .utf8)!)
-            body.append(part.data)
-            body.append("\r\n".data(using: .utf8)!)
-        }
-        
-        body.append("--\(boundary)--\r\n".data(using: .utf8)!)
-        return body
-    }
-    
-    
     public func urlRequest() throws -> URLRequest {
         guard let url = url.br.appendingQuery(from: queryParams) else {
             fatalError("Invalid query params")
@@ -119,9 +103,8 @@ public class BRRequest: CustomStringConvertible {
             request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         case .multipart:
             let boundary = "Boundary-\(UUID().uuidString)"
+            request.httpBody = multipartBody(params: bodyParams, parts: uploadParts, boundary: boundary)
             request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-            request.httpBody = createMultipartBody(parts: uploadParts, boundary: boundary)
-        
         case .none: break
         }
         return request
@@ -145,28 +128,95 @@ public class BRRequest: CustomStringConvertible {
         
         #if DEBUG
         description += "    Headers: \n"
-        maskedHeaders.forEach { key, value in
+        maskedHeaders.br.sortedByKey(<).forEach { key, value in
             description += "        \(key): \(value)\n"
         }
         #endif
-        
+
         description += "    Query: \n"
-        maskedQueryParams.forEach { key, value in
+        maskedQueryParams.br.sortedByKey(<).forEach { key, value in
             description += "        \(key): \(value)\n"
         }
 
         description += "    Body: \n"
-        maskedBodyParams.forEach { key, value in
+        maskedBodyParams.br.sortedByKey(<).forEach { key, value in
             description += "        \(key): \(value)\n"
         }
         
-        description += "    Ports: \n"
+        description += "    Parts: \n"
         uploadParts.forEach { value in
             description += "        \(value.key)\n"
         }
         return description
     }
+    
+    
+    // MARK: - Multipart
+    
+    
+    /// 依 RFC 7578 組成 multipart/form-data body
+    private func multipartBody(params: [String: Any], parts: [BRUploadPart], boundary: String) -> Data {
+        var body = Data()
 
+        for (key, value) in params {
+            body.append(multipartParams(key: key, value: value, boundary: boundary))
+        }
+
+        for part in parts {
+            body.append(multipartFile(part, boundary: boundary))
+        }
+
+        body.append("--\(boundary)--\r\n".data(using: .utf8)!)
+        return body
+    }
+
+
+    private func multipartParams(key: String, value: Any, boundary: String) -> Data {
+        var parts = Data()
+
+        switch value {
+        case let values as [Any]:
+            for value in values {
+                parts.append(multipartParams(key: key, value: value, boundary: boundary))
+            }
+
+        case let dictionary as [String: Any]:
+            for (subKey, value) in dictionary {
+                parts.append(multipartParams(key: "\(key)[\(subKey)]", value: value, boundary: boundary))
+            }
+
+        default:
+            parts.append(multipartParam(key: key, value: value, boundary: boundary))
+        }
+        return parts
+    }
+
+
+    private func multipartParam(key: String, value: Any, boundary: String) -> Data {
+        let name = key.br.multipartEscaped
+
+        var part = Data()
+        part.append("--\(boundary)\r\n".data(using: .utf8)!)
+        part.append("Content-Disposition: form-data; name=\"\(name)\"\r\n\r\n".data(using: .utf8)!)
+        part.append("\(value)".data(using: .utf8)!)
+        part.append("\r\n".data(using: .utf8)!)
+        return part
+    }
+
+
+    private func multipartFile(_ uploadPart: BRUploadPart, boundary: String) -> Data {
+        let name = uploadPart.key.br.multipartEscaped
+        let filename = uploadPart.filename.br.multipartEscaped
+
+        var part = Data()
+        part.append("--\(boundary)\r\n".data(using: .utf8)!)
+        part.append("Content-Disposition: form-data; name=\"\(name)\"; filename=\"\(filename)\"\r\n".data(using: .utf8)!)
+        part.append("Content-Type: \(uploadPart.mimeType.rawValue)\r\n\r\n".data(using: .utf8)!)
+        part.append(uploadPart.data)
+        part.append("\r\n".data(using: .utf8)!)
+        return part
+    }
+    
     
 }
 
