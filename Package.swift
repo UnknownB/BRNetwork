@@ -10,7 +10,7 @@ let package = Package(
         .library(name: "BRNetwork", targets: ["BRNetwork"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/UnknownB/BRFoundation", from: "0.5.0")
+        .package(url: "https://github.com/UnknownB/BRFoundation", from: "0.7.0")
     ],
     targets: [
         .target(name: "BRNetwork", dependencies: ["BRFoundation"]),
