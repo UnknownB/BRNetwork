@@ -11,13 +11,15 @@ import Foundation
 public struct BRRequestOptions {
     let retryMax: UInt
     let useStatusCode: Bool
+    let includesBodyInDescription: Bool
     let onCustomAPIResponseError: BRNetwork.CustomAPIResponseError?
     let onFailure: BRNetwork.FailureHandler?
     let onRetry: BRNetwork.RetryHandler?
     
-    public init(retryMax: UInt = 3, useStatusCode: Bool = true, onCustomAPIResponseError: BRNetwork.CustomAPIResponseError? = nil, onFailure: BRNetwork.FailureHandler? = nil, onRetry: BRNetwork.RetryHandler? = nil) {
+    public init(retryMax: UInt = 3, useStatusCode: Bool = true, includesBodyInDescription: Bool = false, onCustomAPIResponseError: BRNetwork.CustomAPIResponseError? = nil, onFailure: BRNetwork.FailureHandler? = nil, onRetry: BRNetwork.RetryHandler? = nil) {
         self.retryMax = retryMax
         self.useStatusCode = useStatusCode
+        self.includesBodyInDescription = includesBodyInDescription
         self.onCustomAPIResponseError = onCustomAPIResponseError
         self.onFailure = onFailure
         self.onRetry = onRetry
@@ -219,6 +221,7 @@ public class BRNetwork {
         myResponse.data = context.data
         myResponse.duration = duration
         myResponse.retry = context.retry
+        myResponse.includesBodyInDescription = options.includesBodyInDescription
         myResponse.statusCode = httpURLResponse.statusCode
         myResponse.responseHeaders = httpURLResponse.allHeaderFields.br.toStringDictionary()
 

@@ -23,6 +23,7 @@ public class BRResponse: CustomStringConvertible {
     public var response: URLResponse?
     public var responseHeaders: [String: String] = [:]
     public var data: Data = Data()
+    public var includesBodyInDescription: Bool = false
     
     
     public var isErrorStatusCode: Bool {
@@ -43,6 +44,10 @@ public class BRResponse: CustomStringConvertible {
         description += "    retry: \(retry)\n"
         description += "    response: \(response?.debugDescription.count ?? 0)\n"
         description += "    data: \(data.count)\n"
+        
+        if includesBodyInDescription {
+            description += "    body: \n\(String(data: data, encoding: .utf8) ?? "<non-utf8 data>")\n"
+        }
         return description
     }
 
